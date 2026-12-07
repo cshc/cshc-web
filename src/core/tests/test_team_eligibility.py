@@ -12,7 +12,7 @@ from django.urls import reverse
 
 from competitions.models import Season
 from core.models import CshcUser, TeamGender
-from matches.models import Appearance, Match
+from matches.models import Appearance, FixtureType, Match
 from members.models import Member
 from opposition.models import Club, Team
 from teams.models import ClubTeam
@@ -57,8 +57,11 @@ class EligibilityTestData(TestCase):
         cls.play(cls.bob, cls.m1)
         cls.play(cls.bob, cls.m1)
         cls.play(cls.bob, cls.m4)
-        # Carl: one M3 counts; Vets, ladies, future and other-season matches are ignored
+        # Carl: one M3 counts; friendly, cup, Vets, ladies, future and other-season
+        # matches are ignored
         cls.play(cls.carl, cls.m3)
+        cls.play(cls.carl, cls.m1, fixture_type=FixtureType.Friendly)
+        cls.play(cls.carl, cls.m1, fixture_type=FixtureType.Cup)
         cls.play(cls.carl, cls.mv)
         cls.play(cls.carl, cls.l3)
         cls.play(cls.carl, cls.m1, match_date=cls.future)
@@ -66,8 +69,8 @@ class EligibilityTestData(TestCase):
                  match_date=cls.other_season.start + timedelta(days=1))
 
     @classmethod
-    def play(cls, member, team, season=None, match_date=None):
-        match = Match.objects.create(our_team=team, opp_team=cls.opp,
+    def play(cls, member, team, season=None, match_date=None, fixture_type=FixtureType.League):
+        match = Match.objects.create(our_team=team, opp_team=cls.opp, fixture_type=fixture_type,
                                      date=match_date or cls.past, season=season or cls.season)
         Appearance.objects.create(member=member, match=match)
 
