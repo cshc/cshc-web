@@ -159,6 +159,11 @@
             <li class="dropdown-item {% active_link 'end_of_season_award_winners_list' %}">
               <a href="{% url 'end_of_season_award_winners_list' %}" class="nav-link">Club Award Winners</a>
             </li>
+            {% if user.is_staff %}
+            <li class="dropdown-item {% active_link 'eligibility' %}">
+              <a href="{% url 'eligibility' %}" class="nav-link">Player Eligibility</a>
+            </li>
+            {% endif %}
           </ul>
         </li>
 
