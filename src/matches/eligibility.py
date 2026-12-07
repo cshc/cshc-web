@@ -4,9 +4,9 @@
     appearances were for that team or a lower side. A player who has played 50% or
     more of their matches for the team or a lower side is considered eligible.
 
-    Only appearances for regular numbered sides (e.g. M1-M7 or L1-L7) of the same
-    gender as the given team are counted. Vets, Indoor and Mixed appearances are ignored,
-    as are fixtures that haven't been played yet.
+    Only league match appearances for regular numbered sides (e.g. M1-M7 or L1-L7) of the
+    same gender as the given team are counted. Friendlies, cup matches, and Vets, Indoor and
+    Mixed appearances are ignored, as are fixtures that haven't been played yet.
 
     Used by the 'team_eligibility' management command and the Eligibility stats page.
 """
@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from members.models import Member
 from teams.models import ClubTeam
-from .models import Appearance
+from .models import Appearance, FixtureType
 
 # The ordinals of the regular numbered sides (1sts, 2nds etc).
 REGULAR_ORDINALS = ['T{}'.format(i) for i in range(1, 13)]
@@ -49,7 +49,7 @@ def get_regular_team(short_name):
 
 
 def get_eligibility(team, season, min_team=None, max_team=None):
-    """ Returns one dict per player who has played for a regular side of the team's
+    """ Returns one dict per player who has played a league match for a regular side of the team's
         gender in the season, sorted by highest side played, then appearances (most first).
 
         If min_team is given, only players whose highest side is min_team or above are included.
@@ -67,6 +67,7 @@ def get_eligibility(team, season, min_team=None, max_team=None):
         Appearance.objects
         .filter(
             match__season=season,
+            match__fixture_type=FixtureType.League,
             match__date__lte=timezone.now().date(),
             match__our_team__gender=team.gender,
             match__our_team__ordinal__in=REGULAR_ORDINALS,

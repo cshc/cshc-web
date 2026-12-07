@@ -1,8 +1,9 @@
 """ Management command that reports, for a given club team, what percentage of each
     player's appearances in a season were for that team or a lower side.
 
-    Only appearances for regular numbered sides (e.g. M1-M7 or L1-L7) of the same
-    gender as the given team are counted. Vets, Indoor and Mixed appearances are ignored.
+    Only league match appearances for regular numbered sides (e.g. M1-M7 or L1-L7) of the
+    same gender as the given team are counted. Friendlies, cup matches, and Vets, Indoor and
+    Mixed appearances are ignored.
 
     Players are listed in order of the highest side they have played for in the season,
     then by number of appearances.

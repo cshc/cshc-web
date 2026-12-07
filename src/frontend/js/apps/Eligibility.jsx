@@ -1,6 +1,6 @@
 /**
  * The Eligibility app (staff only) lists, for a chosen team, the percentage of each
- * player's appearances this season that were for that team or a lower side.
+ * player's league appearances this season that were for that team or a lower side.
  */
 import 'util/monitoring';
 import Eligibility from 'components/members/Eligibility';
