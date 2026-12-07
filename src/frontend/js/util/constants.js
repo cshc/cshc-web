@@ -101,6 +101,10 @@ const FilterName = {
   Date: 'date',
   Result: 'result',
   Award: 'award',
+  MinTeam: 'minTeam',
+  MaxTeam: 'maxTeam',
+  EligibleOnly: 'eligibleOnly',
+  WithTeamApps: 'withTeamApps',
 };
 
 /**

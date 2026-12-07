@@ -7,12 +7,15 @@ import traceback
 import graphene
 import django_filters
 from django.db.models import F, Q
+from graphql import GraphQLError
 from graphene_django_extras import DjangoListObjectType, DjangoObjectType
 from graphene_django_optimizedextras import OptimizedDjangoListObjectField, get_paginator
 from core.filters import AndFilter
 from awards.schema import MatchAwardWinnerList, MatchAwardWinnerInput
 from awards.models import MatchAward, MatchAwardWinner
+from competitions.models import Season
 from .models import Match, Appearance, GoalKing
+from .eligibility import EligibilityError, get_eligibility, get_regular_team
 
 LOG = logging.getLogger(__name__)
 
@@ -339,8 +342,63 @@ def post_optimize_goal_king_entries(queryset, **kwargs):
     return queryset.filter(total_goals__gt=0).order_by(order_field, '-gpg')
 
 
+class EligibilityType(graphene.ObjectType):
+    """ A player's appearances in a season for a team or a lower side (see matches.eligibility) """
+    member_id = graphene.Int()
+    first_name = graphene.String()
+    last_name = graphene.String()
+    highest_team = graphene.String(description="Short name of the highest side played for")
+    highest_team_position = graphene.Int()
+    total_apps = graphene.Int()
+    team_apps = graphene.Int(description="Appearances for the team itself")
+    team_or_lower_apps = graphene.Int()
+    percentage = graphene.Float()
+    eligible = graphene.Boolean()
+
+    @staticmethod
+    def from_row(row):
+        member = row['member']
+        return EligibilityType(
+            member_id=member.pk,
+            first_name=member.pref_first_name(),
+            last_name=member.last_name,
+            highest_team=row['highest_team'].short_name,
+            highest_team_position=row['highest_team'].position,
+            total_apps=row['total'],
+            team_apps=row['team_apps'],
+            team_or_lower_apps=row['team_or_lower'],
+            percentage=row['pct'],
+            eligible=row['eligible'],
+        )
+
+
+def resolve_eligibility(root, info, team, min_team=None, max_team=None):
+    """ Staff-only: returns current-season eligibility for the given team (short name, e.g. 'M3') """
+    if not info.context.user.is_staff:
+        raise GraphQLError('You do not have permission to view eligibility.')
+
+    try:
+        team_obj = get_regular_team(team)
+        min_team_obj = get_regular_team(min_team) if min_team else None
+        max_team_obj = get_regular_team(max_team) if max_team else None
+        rows = get_eligibility(team_obj, Season.current(), min_team_obj, max_team_obj)
+    except EligibilityError as ex:
+        raise GraphQLError(str(ex))
+
+    return [EligibilityType.from_row(row) for row in rows]
+
+
 class Query(graphene.ObjectType):
     """ GraphQL query for members etc """
+
+    eligibility = graphene.List(
+        EligibilityType,
+        team=graphene.String(required=True),
+        min_team=graphene.String(),
+        max_team=graphene.String(),
+        resolver=resolve_eligibility,
+        description="Staff only. Player eligibility for a team or a lower side this season.",
+    )
 
     matches = OptimizedDjangoListObjectField(
         MatchList, filterset_class=MatchFilter)

@@ -6,7 +6,8 @@ import logging
 import copy
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.exceptions import PermissionDenied
 from django.views.generic import DetailView, TemplateView
 from django.views.generic.edit import UpdateView
 from django.urls import reverse, reverse_lazy
@@ -19,6 +20,7 @@ from core.forms import UserProfileForm
 from core.utils import get_thumbnail_url
 from competitions.models import Season
 from teams.models import ClubTeam
+from matches.eligibility import regular_teams
 from .models import Member
 from .forms import MemberProfileForm
 
@@ -46,6 +48,31 @@ class MemberListView(TemplateView):
             'currentSeason': current_season.slug,
             'teams': list(ClubTeam.objects.active().values('long_name', 'slug')),
             'seasons': list(Season.objects.all().order_by('-slug').values_list('slug', flat=True)),
+        }
+        return context
+
+
+class EligibilityView(UserPassesTestMixin, TemplateView):
+    """ Staff-only view of player eligibility for a team (see matches.eligibility).
+
+        Anonymous users are redirected to log in; logged-in non-staff users get a 403.
+    """
+    template_name = 'members/eligibility.html'
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def handle_no_permission(self):
+        # Django 2.0 would otherwise send logged-in users back to the login page
+        if self.request.user.is_authenticated:
+            raise PermissionDenied
+        return super(EligibilityView, self).handle_no_permission()
+
+    def get_context_data(self, **kwargs):
+        context = super(EligibilityView, self).get_context_data(**kwargs)
+        context['season'] = Season.current()
+        context['props'] = {
+            'teams': list(regular_teams().values('short_name', 'long_name', 'gender')),
         }
         return context
 
