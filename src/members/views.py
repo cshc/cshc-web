@@ -52,6 +52,19 @@ class MemberListView(TemplateView):
         return context
 
 
+class MemberParticipationView(TemplateView):
+    """ Public view of the number of appearances each member has made for each team """
+    template_name = 'members/participation.html'
+
+    def get_context_data(self, **kwargs):
+        context = super(MemberParticipationView, self).get_context_data(**kwargs)
+        context['props'] = {
+            'currentSeason': Season.current().slug,
+            'seasons': list(Season.objects.all().order_by('-slug').values_list('slug', flat=True)),
+        }
+        return context
+
+
 class EligibilityView(UserPassesTestMixin, TemplateView):
     """ Staff-only view of player eligibility for a team (see matches.eligibility).
 

@@ -12,6 +12,12 @@ urlpatterns = [
         name="member_list"
         ),
 
+    # E.g. '/members/participation/'    - Appearances per member per team. Filterable.
+    url(r'^participation/$',
+        views.MemberParticipationView.as_view(),
+        name="member_participation"
+        ),
+
     # E.g. '/members/eligibility/'      - Staff-only player eligibility for a team
     url(r'^eligibility/$',
         views.EligibilityView.as_view(),
