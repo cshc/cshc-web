@@ -5,13 +5,33 @@ import uniqBy from 'lodash/uniqBy';
 import UrlSyncedReactTable from 'components/common/UrlSyncedReactTable';
 import commonStyles from 'components/common/style.scss';
 import { nonZero } from 'util/cshc';
-import { DefaultPageSizeOptions } from 'util/constants';
+import { DefaultPageSizeOptions, FixtureType, NoFilter } from 'util/constants';
 import Urls from 'util/urls';
+import TeamPropType from '../../teamPropType';
 import styles from './style.scss';
 
-// Every team played for by the given members, in team position order (M1, M2 ... Vets, Mixed)
-const allTeams = rows =>
-  sortBy(uniqBy([].concat(...rows.map(row => row.teams)), 'slug'), 'position');
+// The team gender matching a member gender filter value
+const TeamGenderFor = { Male: 'Mens', Female: 'Ladies' };
+
+/**
+ * The team columns to show, in team position order (M1, M2 ... Vets, Mixed, Indoor):
+ * - all regular sides of the selected gender (both genders if none is selected)
+ * - unless the fixture type is League, all Vets, Mixed and Indoor teams of that gender
+ *   (Mixed teams are shown for either gender)
+ * - any other team that the listed members have played for
+ */
+const columnTeams = (teams, rows, gender, fixtureType) => {
+  const teamGender = TeamGenderFor[gender];
+  const league = fixtureType === undefined || fixtureType === FixtureType.League;
+  const matchesGender = t => !teamGender || t.gender === teamGender;
+  const shown = teams
+    .filter(t => (t.regular
+      ? matchesGender(t)
+      : !league && (matchesGender(t) || t.gender === 'Mixed')))
+    .map(t => ({ slug: t.slug, shortName: t.short_name, position: t.position }));
+  const played = [].concat(...rows.map(row => row.teams));
+  return sortBy(uniqBy(shown.concat(played), 'slug'), 'position');
+};
 
 const teamApps = (row, slug) => {
   const team = row.teams.find(t => t.slug === slug);
@@ -26,6 +46,9 @@ const playersFooter = value => <strong>{nonZero(value)}</strong>;
 
 const ParticipationTable = ({
   rows,
+  teams,
+  gender,
+  fixtureType,
   page,
   pageSize,
   sorted,
@@ -33,7 +56,8 @@ const ParticipationTable = ({
   onChangeSorted,
   onChangeUrlQueryParams,
 }) => {
-  const teams = allTeams(rows);
+  const genderFilter = gender === NoFilter ? undefined : gender;
+  const shownTeams = columnTeams(teams, rows, genderFilter, fixtureType);
   return (
     <div className={commonStyles.reactTable}>
       <UrlSyncedReactTable
@@ -54,7 +78,7 @@ const ParticipationTable = ({
             className: styles.name,
             headerClassName: `${styles.name} text-left`,
           },
-          ...teams.map(team => ({
+          ...shownTeams.map(team => ({
             Header: team.shortName,
             id: team.slug,
             accessor: row => teamApps(row, team.slug),
@@ -105,6 +129,9 @@ const ParticipationTable = ({
 
 ParticipationTable.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.shape()).isRequired,
+  teams: PropTypes.arrayOf(TeamPropType).isRequired,
+  gender: PropTypes.string,
+  fixtureType: PropTypes.string,
   pageSize: PropTypes.number,
   page: PropTypes.number,
   sorted: PropTypes.arrayOf(PropTypes.shape()),
@@ -114,6 +141,9 @@ ParticipationTable.propTypes = {
 };
 
 ParticipationTable.defaultProps = {
+  gender: undefined,
+  // No fixture type in the URL means the default, League (see participationQuery)
+  fixtureType: undefined,
   pageSize: 20,
   page: 1,
   sorted: [],

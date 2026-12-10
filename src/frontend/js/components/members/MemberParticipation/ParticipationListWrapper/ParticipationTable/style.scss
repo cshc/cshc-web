@@ -6,11 +6,6 @@
   }
 }
 
-// Override the automatic inline styling of the head and body divs
-// This allows the table width to shrink if columns are hidden responsively
-:global {
-  .rt-thead,
-  .rt-tbody {
-    min-width: 0px !important;
-  }
-}
+// Unlike the Eligibility table, the header and body are not allowed to shrink below the width of
+// their columns: with many team columns, the body would otherwise get its own scroll bar between
+// the rows and the Players footer. If the table is wider than the page, it all scrolls together.

@@ -1,10 +1,11 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import keys from 'lodash/keys';
-import { UrlQueryParamTypes, pushUrlQuery } from 'react-url-query';
+import { UrlQueryParamTypes, addUrlProps, pushUrlQuery } from 'react-url-query';
 import { FilterName, FixtureType, NoFilter } from 'util/constants';
 import { FilterGroup } from 'components/filters';
 import { TextFilter, SelectFilter } from 'components/filters/UrlFilter';
+import TeamPropType from '../teamPropType';
 
 export const urlPropsQueryConfig = {
   [FilterName.TextSearch]: {
@@ -30,8 +31,23 @@ const fixtureTypeOptions = [{ value: NoFilter, label: 'All' }].concat(
   keys(FixtureType).map(ft => ({ value: ft, label: ft })),
 );
 
-const ParticipationFilterSet = ({ currentSeason, seasons, teams }) => {
-  const teamOptions = teams.map(team => ({ value: team.slug, label: team.long_name }));
+// The team gender matching a member gender filter value
+const TeamGenderFor = { Male: 'Mens', Female: 'Ladies' };
+
+/**
+ * The teams to offer: those of the selected gender, plus Mixed teams (all teams if no gender is
+ * selected). The selected team is always kept, so the drop-down still shows it after the gender
+ * is changed.
+ */
+const teamOptionsFor = (teams, gender, team) => {
+  const teamGender = TeamGenderFor[gender];
+  return teams
+    .filter(t => !teamGender || t.gender === teamGender || t.gender === 'Mixed' || t.slug === team)
+    .map(t => ({ value: t.slug, label: t.long_name }));
+};
+
+const ParticipationFilterSet = ({ currentSeason, seasons, teams, gender, team }) => {
+  const teamOptions = teamOptionsFor(teams, gender, team);
   // The current season is the default; 'All' covers every season
   const seasonOptions = [{ value: NoFilter, label: 'All' }].concat(
     seasons.map(season => ({ value: season, label: season })),
@@ -94,12 +110,20 @@ const ParticipationFilterSet = ({ currentSeason, seasons, teams }) => {
 ParticipationFilterSet.propTypes = {
   currentSeason: PropTypes.string.isRequired,
   seasons: PropTypes.arrayOf(PropTypes.string).isRequired,
-  teams: PropTypes.arrayOf(
-    PropTypes.shape({
-      slug: PropTypes.string,
-      long_name: PropTypes.string,
-    }),
-  ).isRequired,
+  teams: PropTypes.arrayOf(TeamPropType).isRequired,
+  gender: PropTypes.string,
+  team: PropTypes.string,
 };
 
-export default ParticipationFilterSet;
+ParticipationFilterSet.defaultProps = {
+  gender: undefined,
+  team: undefined,
+};
+
+// Wrapped so the team options can follow the selected gender
+export default addUrlProps({
+  urlPropsQueryConfig: {
+    [FilterName.Gender]: urlPropsQueryConfig[FilterName.Gender],
+    [FilterName.Team]: urlPropsQueryConfig[FilterName.Team],
+  },
+})(ParticipationFilterSet);
