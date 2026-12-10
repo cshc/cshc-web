@@ -4,6 +4,7 @@ GraphQL Schema for Members etc
 
 import graphene
 import django_filters
+from graphql import GraphQLError
 from graphene_django_extras import DjangoListObjectType, DjangoObjectType
 from graphene_django_optimizedextras import OptimizedDjangoListObjectField, get_paginator
 from django.db.models import (Count, Sum, Q)
@@ -13,8 +14,10 @@ from teams.models import TeamCaptaincy
 from teams.schema import ClubTeamType
 from core.filters import AndFilter
 from core.utils import get_thumbnail_url
+from competitions.models import Season
 from competitions.schema import SeasonType
 from .stats import SquadPlayingStats, AllSeasonsPlayingStats
+from .participation import get_participation
 from .models import CommitteePosition, Member, CommitteeMembership, SquadMembership
 
 
@@ -189,6 +192,49 @@ class SquadStatsType(graphene.ObjectType):
     squad = graphene.List(MemberStatsType)
 
 
+class TeamParticipationType(graphene.ObjectType):
+    """ A member's appearances for one team (see members.participation) """
+    short_name = graphene.String()
+    slug = graphene.String()
+    position = graphene.Int()
+    appearances = graphene.Int()
+
+
+class MemberParticipationType(graphene.ObjectType):
+    """ A member's appearances for each team they have played for (see members.participation) """
+    member_id = graphene.Int()
+    first_name = graphene.String()
+    last_name = graphene.String()
+    gender = graphene.String()
+    total_apps = graphene.Int()
+    teams = graphene.List(TeamParticipationType)
+
+    @staticmethod
+    def from_row(row):
+        member = row['member']
+        return MemberParticipationType(
+            member_id=member.pk,
+            first_name=member.pref_first_name(),
+            last_name=member.last_name,
+            gender=member.gender,
+            total_apps=row['total'],
+            teams=[TeamParticipationType(short_name=team.short_name, slug=team.slug,
+                                         position=team.position, appearances=apps)
+                   for team, apps in row['teams']],
+        )
+
+
+def resolve_member_participation(root, info, season=None, gender=None, fixture_type=None):
+    """ Public: appearances per member per team, optionally filtered. No season means all seasons. """
+    season_obj = None
+    if season:
+        season_obj = Season.objects.filter(slug=season).first()
+        if season_obj is None:
+            raise GraphQLError('Unknown season "{}".'.format(season))
+    rows = get_participation(season=season_obj, gender=gender, fixture_type=fixture_type)
+    return [MemberParticipationType.from_row(row) for row in rows]
+
+
 class AddNewMemberInput(graphene.InputObjectType):
     """ Input Type for adding a new member """
     first_name = graphene.String(required=True)
@@ -264,6 +310,11 @@ class Query(graphene.ObjectType):
 
     member_stats = graphene.List(
         SeasonRepresentationType, member_Id=graphene.Int(), fixture_Type=graphene.String())
+
+    member_participation = graphene.List(
+        MemberParticipationType, season=graphene.String(), gender=graphene.String(),
+        fixture_type=graphene.String(), resolver=resolve_member_participation,
+        description="Appearances per member per team (season slug; omit for all seasons)")
 
     def resolve_squad_stats(self, info, **kwargs):
         # Get playing stats for the team, including squad members

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load static %}
+{% load django_bootstrap_breadcrumbs %}
+{% load cshc_tags %}
+{% load compress %}
+
+{% block title %}{{ block.super }} | Member Participation{% endblock %}
+
+{% block link %}
+  {% compress css %}
+  <link rel="stylesheet" href="{% static "css/tables.css" %}">
+  {% endcompress %}
+  {% include 'react/react_css.html' with bundle_name='MemberParticipation' %}
+{% endblock link %}
+
+{% block breadcrumbs %}
+  {{ block.super }}
+  {% breadcrumb "Stats" "stats" %}
+  {% breadcrumb "Member Participation" "member_participation" %}
+{% endblock %}
+
+{% block content %}
+  {% heading 'Member Participation' %}
+
+  <p class="g-mb-20">
+    The number of appearances each member has made for each team. Use the filters to choose a season, gender or
+    fixture type, or choose a team to show only the members who have played for it.
+  </p>
+
+  {% include 'react/react_div.html' %}
+
+{% endblock content %}
+
+{% block body_js %}
+  {{ block.super }}
+  {% include 'react/react_js.html' with bundle_name='MemberParticipation' %}
+{% endblock body_js %}

@@ -1,0 +1,11 @@
+// Override the automatic inline width and flex styles for smaller screens
+.name {
+  @media (max-width: 767px) {
+    width: 110px !important;
+    flex: 0 auto !important;
+  }
+}
+
+// Unlike the Eligibility table, the header and body are not allowed to shrink below the width of
+// their columns: with many team columns, the body would otherwise get its own scroll bar between
+// the rows and the Players footer. If the table is wider than the page, it all scrolls together.

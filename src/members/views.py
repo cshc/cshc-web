@@ -20,7 +20,7 @@ from core.forms import UserProfileForm
 from core.utils import get_thumbnail_url
 from competitions.models import Season
 from teams.models import ClubTeam
-from matches.eligibility import regular_teams
+from matches.eligibility import REGULAR_ORDINALS, regular_teams
 from .models import Member
 from .forms import MemberProfileForm
 
@@ -48,6 +48,28 @@ class MemberListView(TemplateView):
             'currentSeason': current_season.slug,
             'teams': list(ClubTeam.objects.active().values('long_name', 'slug')),
             'seasons': list(Season.objects.all().order_by('-slug').values_list('slug', flat=True)),
+        }
+        return context
+
+
+class MemberParticipationView(TemplateView):
+    """ Public view of the number of appearances each member has made for each team """
+    template_name = 'members/participation.html'
+
+    def get_context_data(self, **kwargs):
+        context = super(MemberParticipationView, self).get_context_data(**kwargs)
+        context['props'] = {
+            'currentSeason': Season.current().slug,
+            'seasons': list(Season.objects.all().order_by('-slug').values_list('slug', flat=True)),
+            # Used for the Team filter and to decide which team columns are always shown
+            'teams': [{
+                'long_name': t.long_name,
+                'short_name': t.short_name,
+                'slug': t.slug,
+                'position': t.position,
+                'gender': t.gender,
+                'regular': t.ordinal in REGULAR_ORDINALS,
+            } for t in ClubTeam.objects.active().order_by('position')],
         }
         return context
 
