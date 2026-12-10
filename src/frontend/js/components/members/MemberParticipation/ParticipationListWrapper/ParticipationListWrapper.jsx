@@ -12,12 +12,21 @@ const matchesName = (row, textSearch) => {
 const byName = (a, b) =>
   a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName);
 
-const ParticipationListWrapper = ({ data, textSearch, networkStatus, loading, ...props }) => {
+const ParticipationListWrapper = ({
+  data,
+  textSearch,
+  team,
+  networkStatus,
+  loading,
+  ...props
+}) => {
   const isLoading = loading || networkStatus === 1 || networkStatus === 2 || networkStatus === 4;
   if (isLoading) return <Loading message="Loading member participation..." />;
 
   const rows = (data || [])
     .filter(row => !textSearch || matchesName(row, textSearch))
+    // Members who have played for the selected team (all their teams are still shown)
+    .filter(row => !team || row.teams.some(t => t.slug === team))
     .sort(byName);
 
   return <ParticipationTable rows={rows} {...props} />;
@@ -26,6 +35,7 @@ const ParticipationListWrapper = ({ data, textSearch, networkStatus, loading, ..
 ParticipationListWrapper.propTypes = {
   data: PropTypes.arrayOf(PropTypes.shape()),
   textSearch: PropTypes.string,
+  team: PropTypes.string,
   networkStatus: PropTypes.number,
   loading: PropTypes.bool,
 };
@@ -33,6 +43,7 @@ ParticipationListWrapper.propTypes = {
 ParticipationListWrapper.defaultProps = {
   data: undefined,
   textSearch: undefined,
+  team: undefined,
   networkStatus: 7,
   loading: false,
 };

@@ -61,6 +61,7 @@ class MemberParticipationView(TemplateView):
         context['props'] = {
             'currentSeason': Season.current().slug,
             'seasons': list(Season.objects.all().order_by('-slug').values_list('slug', flat=True)),
+            'teams': list(ClubTeam.objects.active().order_by('position').values('long_name', 'slug')),
         }
         return context
 

@@ -156,6 +156,8 @@ class MemberParticipationPageTests(ParticipationTestData):
         self.assertEqual(response.context['props'], {
             'currentSeason': 'this-season',
             'seasons': ['this-season', 'last-season'],
+            'teams': [{'long_name': 'M1', 'slug': 'm1'}, {'long_name': 'M2', 'slug': 'm2'},
+                      {'long_name': 'L1', 'slug': 'l1'}, {'long_name': 'Mixed', 'slug': 'mixed'}],
         })
 
     def test_nav_link_shown_to_anonymous_users(self):

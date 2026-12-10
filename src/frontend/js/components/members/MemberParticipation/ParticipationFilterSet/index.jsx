@@ -19,6 +19,9 @@ export const urlPropsQueryConfig = {
   [FilterName.FixtureType]: {
     type: UrlQueryParamTypes.string,
   },
+  [FilterName.Team]: {
+    type: UrlQueryParamTypes.string,
+  },
 };
 
 const genderOptions = [{ value: 'Male', label: 'Men' }, { value: 'Female', label: 'Ladies' }];
@@ -27,7 +30,8 @@ const fixtureTypeOptions = [{ value: NoFilter, label: 'All' }].concat(
   keys(FixtureType).map(ft => ({ value: ft, label: ft })),
 );
 
-const ParticipationFilterSet = ({ currentSeason, seasons }) => {
+const ParticipationFilterSet = ({ currentSeason, seasons, teams }) => {
+  const teamOptions = teams.map(team => ({ value: team.slug, label: team.long_name }));
   // The current season is the default; 'All' covers every season
   const seasonOptions = [{ value: NoFilter, label: 'All' }].concat(
     seasons.map(season => ({ value: season, label: season })),
@@ -65,6 +69,15 @@ const ParticipationFilterSet = ({ currentSeason, seasons }) => {
           stacked
         />
       </FilterGroup>
+      <FilterGroup title="Team">
+        <SelectFilter
+          filterName={FilterName.Team}
+          options={teamOptions}
+          urlQueryConfig={urlPropsQueryConfig[FilterName.Team]}
+          placeholder="Any team"
+          stacked
+        />
+      </FilterGroup>
       <FilterGroup title="Fixture Type">
         <SelectFilter
           filterName={FilterName.FixtureType}
@@ -81,6 +94,12 @@ const ParticipationFilterSet = ({ currentSeason, seasons }) => {
 ParticipationFilterSet.propTypes = {
   currentSeason: PropTypes.string.isRequired,
   seasons: PropTypes.arrayOf(PropTypes.string).isRequired,
+  teams: PropTypes.arrayOf(
+    PropTypes.shape({
+      slug: PropTypes.string,
+      long_name: PropTypes.string,
+    }),
+  ).isRequired,
 };
 
 export default ParticipationFilterSet;
