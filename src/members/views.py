@@ -72,7 +72,9 @@ class EligibilityView(UserPassesTestMixin, TemplateView):
         context = super(EligibilityView, self).get_context_data(**kwargs)
         context['season'] = Season.current()
         context['props'] = {
-            'teams': list(regular_teams().values('short_name', 'long_name', 'gender')),
+            # Only active sides are offered in the team drop-downs
+            'teams': list(regular_teams().filter(active=True).values(
+                'short_name', 'long_name', 'gender')),
         }
         return context
 

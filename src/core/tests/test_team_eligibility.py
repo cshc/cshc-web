@@ -31,14 +31,16 @@ class EligibilityTestData(TestCase):
         cls.other_season = Season.objects.create(
             start=today - timedelta(days=500), end=today - timedelta(days=400), slug='last-season')
 
-        def team(short_name, gender, ordinal, position):
+        def team(short_name, gender, ordinal, position, active=True):
             return ClubTeam.objects.create(short_name=short_name, long_name=short_name,
-                                           gender=gender, ordinal=ordinal, position=position)
+                                           gender=gender, ordinal=ordinal, position=position,
+                                           active=active)
 
         cls.m1 = team('M1', TeamGender.Mens, 'T1', 1)
         cls.m2 = team('M2', TeamGender.Mens, 'T2', 2)
         cls.m3 = team('M3', TeamGender.Mens, 'T3', 3)
         cls.m4 = team('M4', TeamGender.Mens, 'T4', 4)
+        cls.m5 = team('M5', TeamGender.Mens, 'T5', 5, active=False)
         cls.l3 = team('L3', TeamGender.Ladies, 'T3', 23)
         cls.mv = team('MV', TeamGender.Mens, 'TMVets', 41)
 
@@ -231,6 +233,7 @@ class EligibilityPageTests(EligibilityTestData):
         self.assertContains(response, 'this season (this-season)')
         props = response.context['props']
         self.assertEqual(sorted(props), ['teams'])
+        # Inactive sides (M5) and non-regular sides (MV) aren't offered
         self.assertEqual([t['short_name'] for t in props['teams']], ['M1', 'M2', 'M3', 'M4', 'L3'])
 
     def test_nav_link_hidden_from_non_staff(self):

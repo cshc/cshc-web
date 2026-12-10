@@ -71,7 +71,7 @@ const EligibilityFilterSet = ({ teams, team }) => {
           filterName={FilterName.WithTeamApps}
           defaultValue
           urlQueryConfig={urlPropsQueryConfig[FilterName.WithTeamApps]}
-          label="Players with appearances"
+          label="Players with team appearances"
         />
       </FilterGroup>
       <FilterGroup title="Highest Team">
