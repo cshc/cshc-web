@@ -49,6 +49,7 @@ const ParticipationTable = ({
   teams,
   gender,
   fixtureType,
+  exportUrl,
   page,
   pageSize,
   sorted,
@@ -122,7 +123,20 @@ const ParticipationTable = ({
           title: 'View member details',
         })}
       />
-      <div className="g-py-20">{rows.length} members</div>
+      <div className="g-py-20 d-flex justify-content-between align-items-center">
+        <span>{rows.length} members</span>
+        {exportUrl && (
+          // The export takes the page's URL query, so it matches the filtered table
+          <a
+            className="btn u-btn-outline-primary"
+            href={`${exportUrl}${window.location.search}`}
+            title="Download the filtered table as a CSV file"
+          >
+            <i className="fas fa-download g-mr-5" />
+            Export CSV
+          </a>
+        )}
+      </div>
     </div>
   );
 };
@@ -132,6 +146,8 @@ ParticipationTable.propTypes = {
   teams: PropTypes.arrayOf(TeamPropType).isRequired,
   gender: PropTypes.string,
   fixtureType: PropTypes.string,
+  // Only provided for staff
+  exportUrl: PropTypes.string,
   pageSize: PropTypes.number,
   page: PropTypes.number,
   sorted: PropTypes.arrayOf(PropTypes.shape()),
@@ -144,6 +160,7 @@ ParticipationTable.defaultProps = {
   gender: undefined,
   // No fixture type in the URL means the default, League (see participationQuery)
   fixtureType: undefined,
+  exportUrl: undefined,
   pageSize: 20,
   page: 1,
   sorted: [],
