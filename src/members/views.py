@@ -2,13 +2,15 @@
 Views relating to CSHC Members
 """
 
+import codecs
 import logging
 import copy
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
-from django.views.generic import DetailView, TemplateView
+from django.views.generic import DetailView, TemplateView, View
 from django.views.generic.edit import UpdateView
 from django.urls import reverse, reverse_lazy
 from django.conf import settings
@@ -21,7 +23,9 @@ from core.utils import get_thumbnail_url
 from competitions.models import Season
 from teams.models import ClubTeam
 from matches.eligibility import REGULAR_ORDINALS, regular_teams
+from matches.models import FixtureType
 from .models import Member
+from .participation import column_teams, get_participation, write_participation_csv
 from .forms import MemberProfileForm
 
 LOG = logging.getLogger(__name__)
@@ -52,6 +56,21 @@ class MemberListView(TemplateView):
         return context
 
 
+class StaffRequiredMixin(UserPassesTestMixin):
+    """ Restricts a view to staff. Anonymous users are redirected to log in; logged-in non-staff
+        users get a 403.
+    """
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def handle_no_permission(self):
+        # Django 2.0 would otherwise send logged-in users back to the login page
+        if self.request.user.is_authenticated:
+            raise PermissionDenied
+        return super(StaffRequiredMixin, self).handle_no_permission()
+
+
 class MemberParticipationView(TemplateView):
     """ Public view of the number of appearances each member has made for each team """
     template_name = 'members/participation.html'
@@ -71,24 +90,62 @@ class MemberParticipationView(TemplateView):
                 'regular': t.ordinal in REGULAR_ORDINALS,
             } for t in ClubTeam.objects.active().order_by('position')],
         }
+        if self.request.user.is_staff:
+            context['props']['exportUrl'] = reverse('member_participation_export')
         return context
 
 
-class EligibilityView(UserPassesTestMixin, TemplateView):
-    """ Staff-only view of player eligibility for a team (see matches.eligibility).
+# The URL query value for 'All' on the Member Participation page (NoFilter in util/constants.js)
+NO_FILTER = 'None'
 
-        Anonymous users are redirected to log in; logged-in non-staff users get a 403.
+
+class MemberParticipationExportView(StaffRequiredMixin, View):
+    """ Staff-only CSV export of the Member Participation table.
+
+        Takes the page's URL query parameters, so the export matches the filtered table: season
+        (default the current season), gender, fixtureType (default League), team and textSearch.
+        Members are listed by name.
     """
+
+    def get(self, request):
+        params = request.GET
+        season_slug = params.get('season')
+        if season_slug is None:
+            season = Season.current()
+        elif season_slug == NO_FILTER:
+            season = None
+        else:
+            season = Season.objects.filter(slug=season_slug).first()
+            if season is None:
+                raise Http404('Unknown season "{}"'.format(season_slug))
+        gender = params.get('gender')
+        gender = None if gender in (None, NO_FILTER) else gender
+        fixture_type = params.get('fixtureType', FixtureType.League)
+        fixture_type = None if fixture_type == NO_FILTER else fixture_type
+
+        rows = get_participation(season=season, gender=gender, fixture_type=fixture_type)
+        team = params.get('team')
+        if team:
+            rows = [r for r in rows if any(t.slug == team for t, _ in r['teams'])]
+        search = params.get('textSearch', '').strip().lower()
+        if search:
+            rows = [r for r in rows if search in '{} {}'.format(
+                r['member'].pref_first_name(), r['member'].last_name).lower()]
+        rows.sort(key=lambda r: (r['member'].pref_first_name().lower(),
+                                 r['member'].last_name.lower()))
+
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        # A byte order mark, so Excel reads the file as UTF-8 (accented names are otherwise garbled)
+        response.write(codecs.BOM_UTF8)
+        response['Content-Disposition'] = 'attachment; filename="member-participation-{}.csv"'.format(
+            season.slug if season else 'all-seasons')
+        write_participation_csv(response, rows, column_teams(rows, gender, fixture_type))
+        return response
+
+
+class EligibilityView(StaffRequiredMixin, TemplateView):
+    """ Staff-only view of player eligibility for a team (see matches.eligibility). """
     template_name = 'members/eligibility.html'
-
-    def test_func(self):
-        return self.request.user.is_staff
-
-    def handle_no_permission(self):
-        # Django 2.0 would otherwise send logged-in users back to the login page
-        if self.request.user.is_authenticated:
-            raise PermissionDenied
-        return super(EligibilityView, self).handle_no_permission()
 
     def get_context_data(self, **kwargs):
         context = super(EligibilityView, self).get_context_data(**kwargs)

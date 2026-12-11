@@ -1,6 +1,7 @@
 """ Tests for member participation: the memberParticipation GraphQL query and the (public)
     Member Participation page.
 """
+import codecs
 import json
 from datetime import date, timedelta
 
@@ -8,7 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from competitions.models import Season
-from core.models import Gender, TeamGender
+from core.models import CshcUser, Gender, TeamGender
 from matches.models import Appearance, FixtureType, Match
 from members.models import Member
 from members.participation import get_participation
@@ -168,9 +169,85 @@ class MemberParticipationPageTests(ParticipationTestData):
             ],
         })
 
+    def test_staff_get_the_export_url(self):
+        self.client.force_login(make_user('staff@example.com', is_staff=True))
+        response = self.client.get(reverse('member_participation'))
+        self.assertEqual(response.context['props']['exportUrl'],
+                         reverse('member_participation_export'))
+
+    def test_non_staff_do_not_get_the_export_url(self):
+        self.assertNotIn('exportUrl', self.client.get(reverse('member_participation')).context['props'])
+        self.client.force_login(make_user('member@example.com'))
+        self.assertNotIn('exportUrl', self.client.get(reverse('member_participation')).context['props'])
+
     def test_nav_link_shown_to_anonymous_users(self):
         response = self.client.get(reverse('stats'))
         self.assertContains(
             response,
             'href="{}" class="nav-link">Member Participation</a>'.format(
                 reverse('member_participation')))
+
+
+def make_user(email, is_staff=False):
+    return CshcUser.objects.create_user(email=email, password='pw', is_staff=is_staff,
+                                        first_name='Test', last_name='User')
+
+
+class MemberParticipationExportTests(ParticipationTestData):
+
+    def export(self, **params):
+        return self.client.get(reverse('member_participation_export'), params)
+
+    def lines(self, response):
+        # utf-8-sig drops the byte order mark at the start
+        return response.content.decode('utf-8-sig').splitlines()
+
+    def setUp(self):
+        self.client.force_login(make_user('staff@example.com', is_staff=True))
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        self.client.logout()
+        response = self.export()
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response['Location'])
+
+    def test_non_staff_user_is_forbidden(self):
+        self.client.force_login(make_user('member@example.com'))
+        self.assertEqual(self.export().status_code, 403)
+
+    def test_defaults_to_current_season_league_matches(self):
+        response = self.export()
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertTrue(response.content.startswith(codecs.BOM_UTF8))
+        self.assertEqual(response['Content-Disposition'],
+                         'attachment; filename="member-participation-this-season.csv"')
+        # Mixed is shown as Bob played a league match for it; members are listed by name
+        self.assertEqual(self.lines(response), [
+            'First Name,Last Name,Gender,M1,M2,L1,Mixed,Total',
+            'Alice,Able,Female,0,0,1,0,1',
+            'Bob,Baker,Male,1,1,0,1,3',
+            'Charlie,Cole,Male,0,1,0,0,1',
+        ])
+
+    def test_all_seasons_fixture_types_and_gender(self):
+        response = self.export(season='None', fixtureType='None', gender='Female')
+        self.assertEqual(response['Content-Disposition'],
+                         'attachment; filename="member-participation-all-seasons.csv"')
+        self.assertEqual(self.lines(response), [
+            'First Name,Last Name,Gender,L1,Mixed,Total',
+            'Alice,Able,Female,1,1,2',
+        ])
+
+    def test_team_and_name_filters(self):
+        # Mixed isn't shown: no listed member played a league match for it
+        self.assertEqual(self.lines(self.export(team='m2', textSearch='char')), [
+            'First Name,Last Name,Gender,M1,M2,L1,Total',
+            'Charlie,Cole,Male,0,1,0,1',
+        ])
+
+    def test_accented_names(self):
+        Member.objects.filter(pk=self.alice.pk).update(last_name='Lourenço')
+        self.assertIn('Alice,Lourenço,Female,0,0,1,0,1', self.lines(self.export()))
+
+    def test_unknown_season(self):
+        self.assertEqual(self.export(season='no-such-season').status_code, 404)

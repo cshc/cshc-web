@@ -18,6 +18,12 @@ urlpatterns = [
         name="member_participation"
         ),
 
+    # E.g. '/members/participation/export/?season=2025-2026' - Staff-only CSV of the above
+    url(r'^participation/export/$',
+        views.MemberParticipationExportView.as_view(),
+        name="member_participation_export"
+        ),
+
     # E.g. '/members/eligibility/'      - Staff-only player eligibility for a team
     url(r'^eligibility/$',
         views.EligibilityView.as_view(),
